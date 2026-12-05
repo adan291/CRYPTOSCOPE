@@ -8,7 +8,7 @@ La fórmula inicial de `FindingId` usaba `startColumn`, ausente del modelo, conc
 ## Decisión
 - `Location` incluye línea y columna inicial y final.
 - `FindingId = SHA-256(enc(ruleId, relativePath, startLine, startColumn, element, atributos canónicos, ordinal))`. No incluye `runId` ni `ruleVersion`; la versión queda como campo del Finding. `ordinal` es el orden de aparición en el fichero entre Findings con los demás campos iguales.
-- `DependencyId = SHA-256(enc(relativePath, groupId, artifactId, scope, startLine))`.
+- `DependencyId = SHA-256(enc(relativePath, groupId, artifactId, scope, startLine, startColumn, ordinal))`. `ordinal` se define como en `FindingId`: orden de aparición en el fichero entre declaraciones con los demás campos iguales. Así dos declaraciones iguales en la misma línea (por ejemplo, en perfiles distintos de un `pom.xml` compacto) tienen ids distintos.
 - `enc` serializa cada campo con prefijo de longitud (4 bytes big-endian) y bytes UTF-8; rutas con `/` y en NFC; atributos ordenados por nombre. Enteros en decimal.
 - El id es único dentro del Run: clave primaria `(run_id, id)`.
 

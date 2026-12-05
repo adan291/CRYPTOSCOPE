@@ -76,6 +76,12 @@ Se han aplicado con un valor por defecto. Cambiarlas antes de T1 es barato.
 | QA-17 | Aceptada | Conjunto de payloads y comprobaciones del HTML en T27; esquema sin propiedades adicionales, lista de campos prohibidos y de términos de juicio en T26. | req FR-045, FR-047; tar T26, T27 |
 | QA-18 | Aceptada | `requirePluginVersions` y prohibición de rangos en T1; T32 separa la prueba de configuración (artefacto vulnerable fijo) del escaneo programado; supresiones con caducidad. | req NFR-010; dis §9.1; tar T1, T32 |
 
+## Revisión de la PR #3 (Codex)
+
+| Id | Decisión | Justificación | Documento y sección modificados |
+|---|---|---|---|
+| PR3-01 | Aceptada | `DependencyId = SHA-256(enc(relativePath, groupId, artifactId, scope, startLine))` daba el mismo id a dos declaraciones iguales en la misma línea (por ejemplo, en perfiles distintos de un `pom.xml` compacto). Eso descartaría una declaración (FR-030) o rompería la clave `(run_id, id)` (dis §7, T21). Se añaden `startColumn` y `ordinal`, definido como en `FindingId`, y una prueba de colisión en la misma línea. | dis §3; ADR-0013; tar T4, T21 |
+
 ## Notas
 
 - Los revisores marcaron como «verificar» algunos detalles del JDK y de librerías (detección pública de junctions en NIO, comportamiento de `maven-model` ante `DOCTYPE`, nombres exactos de sobrecargas de `SecureRandom` y de opciones de SnakeYAML). No se han dado por ciertos: el diseño los convierte en verificaciones empíricas de T7, T16, T18 y T19.

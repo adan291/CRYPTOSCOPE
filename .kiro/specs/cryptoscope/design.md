@@ -104,7 +104,7 @@ Tipos de valor: `SemVer` (versión de herramienta y de ruleset) y `Sha256` (hash
 Invariantes:
 - `Finding` es inmutable y no tiene campo de riesgo. En MVP 2 se añade `Assessment(findingIds, riskRuleRef, state, rationale)`; los `Finding` no cambian.
 - `FindingId = SHA-256(enc(ruleId, relativePath, startLine, startColumn, element, atributos canónicos, ordinal))` con la codificación de ADR-0013. No incluye `runId` ni `ruleVersion`, para que sea estable entre Runs y entre versiones de regla (FR-014, MVP 4). `ordinal` es el orden de aparición en el fichero entre Findings con los mismos campos restantes (0 casi siempre). Los atributos canónicos incluyen el literal y el nombre normalizado.
-- `DependencyId = SHA-256(enc(relativePath, groupId, artifactId, scope, startLine))`.
+- `DependencyId = SHA-256(enc(relativePath, groupId, artifactId, scope, startLine, startColumn, ordinal))`, con `ordinal` definido como en `FindingId` (orden de aparición en el fichero entre declaraciones con los demás campos iguales). Dos declaraciones iguales en la misma línea, por ejemplo en perfiles distintos, tienen ids distintos (FR-030, clave `(run_id, id)` del §7).
 - `Confidence` y `Classification` son ortogonales. Ejemplo: `Cipher.getInstance(algVar)` con receptor resuelto: `HIGH` + `INSUFFICIENT_INFO`.
 - `Evidence` solo acepta `RedactedExcerpt`, cuyo único creador es `Redactor` (mismo paquete `domain.evidence`, constructor no público). El compilador impide construir evidencia con texto sin redactar. Máximo 200 caracteres, una línea lógica (§9.3).
 - `AnalysisRun` es un agregado ligero (estado, causa, cobertura, advertencias). Una vez en estado final es inmutable, igual que sus resultados.
