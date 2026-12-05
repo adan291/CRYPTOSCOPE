@@ -130,6 +130,19 @@ Describe 'Scripts en repo temporal' {
         (Invoke-Ps 'quality-gate.ps1' @('-Base', 'develop')).Code | Should -Be 1
         Remove-Item b.txt
     }
+    It 'secret-scan detecta un secreto en un archivo nuevo de mas de 1 MiB (no lo omite)' {
+        $lines = @('relleno de linea ordinaria para aumentar el tamano del archivo') * 25000
+        [IO.File]::WriteAllLines((Join-Path $PWD 'dump.txt'), ($lines + ('x ' + $script:fakeTok)))
+        (Get-Item dump.txt).Length | Should -BeGreaterThan 1MB
+        (Invoke-Ps 'secret-scan.ps1' @('-Base', 'develop')).Code | Should -Be 1
+        Remove-Item dump.txt
+    }
+    It 'secret-scan acepta un archivo nuevo grande y limpio' {
+        $lines = @('relleno de linea ordinaria para aumentar el tamano del archivo') * 25000
+        [IO.File]::WriteAllLines((Join-Path $PWD 'big.txt'), $lines)
+        (Invoke-Ps 'secret-scan.ps1' @('-Base', 'develop')).Code | Should -Be 0
+        Remove-Item big.txt
+    }
     It 'git-guard bloquea commit en develop (exit 2)' {
         (Invoke-Ps 'git-guard.ps1' @('-Command', 'git commit -m x')).Code | Should -Be 2
     }

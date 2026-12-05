@@ -33,7 +33,7 @@ Se calculan siempre **para el SHA de HEAD de la PR**. Una revisión de otro SHA 
 | `failed` | Error, cancelación o límite de uso. | Estado con `fail/error/cancel/timeout/limit`. |
 | `unknown` | No interpretable (p. ej. dice haber hallazgos sin resolver pero no se ven). | Nunca se da por limpio: requiere intervención humana. |
 
-Datos usados (verificados con la PR #1): el comentario resumen del bot contiene `<!-- codex-review-state:v1 {...} -->` con `commit_sha`, `status`, `has_any_findings`, `has_unresolved_findings`; cada hallazgo es un comentario inline con `<!-- codex-code-review-finding:v1 -->` y su `commit_id`; el estado de resolución sale de `reviewThreads` (GraphQL, solo lectura). El autor debe ser exactamente `chatgpt-codex-connector[bot]` y de tipo `Bot`. Los valores de `status` distintos de `completed` no se han observado todavía; el clasificador es conservador y marca `unknown` ante lo que no reconoce.
+Datos usados (verificados con la PR #1): el comentario resumen del bot contiene `<!-- codex-review-state:v1 {...} -->` con `commit_sha`, `status`, `has_any_findings`, `has_unresolved_findings`; cada hallazgo es un comentario inline con `<!-- codex-code-review-finding:v1 -->` y su `original_commit_id` (el SHA revisado; `commit_id` lo desplaza GitHub al HEAD actual mientras la línea siga en el diff, así que no sirve para saber qué SHA se revisó); el estado de resolución sale de `reviewThreads` (GraphQL, solo lectura). El autor debe ser exactamente `chatgpt-codex-connector[bot]` y de tipo `Bot`. Los valores de `status` distintos de `completed` no se han observado todavía; el clasificador es conservador y marca `unknown` ante lo que no reconoce.
 
 ## Datos no confiables
 

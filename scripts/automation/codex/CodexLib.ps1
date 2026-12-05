@@ -97,6 +97,9 @@ function Get-CodexFindings {
         if (-not (Test-CodexAuthor $c.user)) { continue }
         $body = [string]$c.body
         if ($body -notmatch [regex]::Escape($script:FindingMarker)) { continue }
+        # commit_id se mueve al HEAD actual mientras la linea siga en el diff; el SHA revisado es original_commit_id.
+        $origSha = [string]$c.commit_id
+        if ($c.PSObject.Properties.Name -contains 'original_commit_id' -and $c.original_commit_id) { $origSha = [string]$c.original_commit_id }
         $title = Get-FindingTitle $body
         $resolved = $false; $outdated = $false
         if ($Threads -and $Threads.ContainsKey([string]$c.id)) {
@@ -105,7 +108,7 @@ function Get-CodexFindings {
         }
         $out += [pscustomobject]@{
             Id = [string]$c.id
-            CommitId = [string]$c.commit_id
+            CommitId = $origSha
             Path = [string]$c.path
             Line = $c.line
             Priority = (Get-FindingPriority $body)
@@ -114,7 +117,7 @@ function Get-CodexFindings {
             Fingerprint = (Get-TextHash ("{0}|{1}" -f $c.path, $title))
             Resolved = $resolved
             Outdated = $outdated
-            IsHead = ([string]$c.commit_id -eq $HeadSha)
+            IsHead = ($origSha -eq $HeadSha)
         }
     }
     return $out

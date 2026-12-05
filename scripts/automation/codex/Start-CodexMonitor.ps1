@@ -84,6 +84,7 @@ function Wait-Interval {
                 $ev = 'com.github.pull_request.review.submitted.v1,com.github.pull_request.head.changed.v1,com.github.pull_request.check_suite.status.changed.v1,com.github.pull_request.state.changed.v1'
                 $evOut = Join-Path $stateDir 'events.out'; $evErr = Join-Path $stateDir 'events.err'
                 $proc = Start-Process -FilePath $gh -ArgumentList @('event', 'listen', '--resource', $ListenUrl, '--event', $ev, '--timeout', ("{0}s" -f $Seconds)) -PassThru -WindowStyle Hidden -RedirectStandardOutput $evOut -RedirectStandardError $evErr
+                $null = $proc.Handle
             } catch { Write-MonLog 'WARN' "gh event listen no disponible; se usa sondeo simple. $($_.Exception.Message)"; $proc = $null }
         }
     }
@@ -106,6 +107,7 @@ function Invoke-KiroFix {
     $cmdline = '{0} --v3 chat --no-interactive --trust-workspace --agent codex-fixer "{1}" > "{2}" 2> "{3}" < nul' -f $KiroCommand, $msg, $out, $err
     Write-MonLog 'INFO' "Lanzando $KiroCommand (no interactivo, perfil codex-fixer: solo lectura/escritura en el repositorio, sin shell, limite $KiroTimeoutMinutes min)."
     $p = Start-Process -FilePath 'cmd.exe' -ArgumentList @('/c', $cmdline) -PassThru -WindowStyle Hidden -WorkingDirectory $root
+    $null = $p.Handle   # PS 5.1: sin retener el handle, ExitCode puede quedar nulo al terminar
     $deadline = (Get-Date).AddMinutes($KiroTimeoutMinutes)
     while (-not $p.HasExited) {
         if ((Get-Date) -gt $deadline -or (Test-StopRequested)) {

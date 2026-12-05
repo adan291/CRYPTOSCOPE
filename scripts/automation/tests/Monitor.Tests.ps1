@@ -139,6 +139,15 @@ Describe 'Control del monitor' {
         } finally { Pop-Location; Remove-Item $t -Recurse -Force -ErrorAction SilentlyContinue }
     }
 }
+Describe 'Procesos hijos en PowerShell 5.1' {
+    It 'el monitor retiene el handle de cada proceso lanzado con Start-Process -PassThru (ExitCode fiable)' {
+        $src = Get-Content (Join-Path $script:auto 'codex\Start-CodexMonitor.ps1') -Raw
+        $starts = [regex]::Matches($src, 'Start-Process[^\r\n]*-PassThru').Count
+        $handles = [regex]::Matches($src, '\$null = \$(p|proc)\.Handle').Count
+        $starts | Should -BeGreaterThan 1
+        $handles | Should -Be $starts
+    }
+}
 Describe 'Perfil codex-fixer' {
     BeforeAll { $script:ag = Get-Content (Join-Path $script:repo '.kiro\agents\codex-fixer.json') -Raw | ConvertFrom-Json }
     It 'no ofrece shell ni web' {

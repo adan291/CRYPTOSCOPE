@@ -89,6 +89,15 @@ Describe 'Hallazgos' {
         $f[0].Priority | Should -Be 'P1'
         $f[0].Title | Should -Be 'Corrige el guard'
     }
+    It 'asocia el hallazgo al SHA revisado (original_commit_id), no al commit_id que GitHub desplaza al HEAD' {
+        $c = New-Inline '1' $script:sha2    # commit_id ya desplazado al HEAD actual
+        $c | Add-Member -NotePropertyName original_commit_id -NotePropertyValue $script:sha1
+        $f = @(Get-CodexFindings -InlineComments @($c) -HeadSha $script:sha2)
+        $f[0].CommitId | Should -Be $script:sha1
+        $f[0].IsHead | Should -BeFalse
+        $st = Get-CodexReviewState @(New-StateComment $script:sha2 'completed' -Any $false -Unresolved $false)
+        Get-CodexClassification -ReviewState $st -HeadFindings @($f | Where-Object { $_.IsHead }) -HeadSha $script:sha2 -RequestedForHead $false | Should -Be 'clean'
+    }
     It 'ignora comentarios sin marcador de hallazgo' {
         $c = [pscustomobject]@{ id = '9'; user = $script:bot; commit_id = $script:sha1; path = 'a'; line = 1; body = 'hola' }
         @(Get-CodexFindings -InlineComments @($c) -HeadSha $script:sha1).Count | Should -Be 0
