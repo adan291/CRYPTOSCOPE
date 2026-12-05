@@ -135,7 +135,15 @@ function Test-GhSegment {
     if ($rest -match '(?i)^pr\s+merge\b')                         { return 'gh pr merge esta prohibido: el merge lo haces tu.' }
     if ($rest -match '(?i)^(repo|release|secret|variable|ruleset|label)\s+(delete|remove)\b') { return 'Borrado de recursos con gh esta bloqueado.' }
     if ($rest -match '(?i)^auth\s+(token|refresh|logout)\b|--show-token|(^|\s)-t(\s|$)') { return 'Exponer o cambiar credenciales de gh esta bloqueado.' }
-    if ($rest -match '(?i)^api\b' -and $rest -match '(?i)(-X|--method)[\s=]+(DELETE|PUT|PATCH|POST)') { return 'gh api mutante esta bloqueado. Ejecutalo tu manualmente.' }
+    if ($rest -match '(?i)^api\b') {
+        # Metodo efectivo: gh api cambia a POST si hay parametros (-f/-F/--field/--raw-field/--input)
+        # y no se indica metodo. Solo se permite lectura (GET/HEAD) explicita o sin parametros.
+        $method = $null
+        if ($rest -cmatch '(?:^|\s)(?:-X|--method)[\s=]*["'']?([A-Za-z]+)') { $method = $Matches[1].ToUpper() }
+        $hasParams = [bool]($rest -cmatch '(?:^|\s)(?:-[fF]|--field|--raw-field|--input)(?:[\s=]|\S|$)')
+        if ($method -and $method -notin @('GET', 'HEAD')) { return "gh api con metodo $method esta bloqueado. Ejecutalo tu manualmente." }
+        if (-not $method -and $hasParams) { return 'gh api con parametros (-f/-F/--field/--input) es POST implicito y esta bloqueado. Indica -X GET o ejecutalo tu manualmente.' }
+    }
     if ($rest -match '(?i)(^|\s)--admin(\s|$)')                   { return '--admin esta prohibido.' }
     return $null
 }
@@ -179,6 +187,29 @@ function Find-DiffSecrets {
     return @($found | Select-Object -Unique)
 }
 
+# ---------- Commits pendientes de integrar ----------
+# Commits de HEAD que no estan en la base (origin/develop) ni en el upstream. Del mas antiguo al mas nuevo.
+function Get-PendingCommitList {
+    param([string]$Base = 'origin/develop')
+    $list = @()
+    & git rev-parse --verify --quiet $Base *> $null
+    if ($LASTEXITCODE -eq 0) { $list += @(& git rev-list --reverse "$Base..HEAD" 2>$null) }
+    else { $list += @(& git rev-list --reverse HEAD 2>$null) }
+    & git rev-parse --verify --quiet '@{u}' *> $null
+    if ($LASTEXITCODE -eq 0) { $list += @(& git rev-list --reverse '@{u}..HEAD' 2>$null) }
+    return @($list | Where-Object { $_ } | Select-Object -Unique)
+}
+# Secretos introducidos por un commit concreto (aunque un commit posterior los retire).
+function Find-CommitSecrets {
+    param([string]$Sha)
+    $problems = @()
+    foreach ($f in @(& git show --name-only --format= -m --no-color $Sha 2>$null)) {
+        if ($f -and (Test-SecretFileName $f)) { $problems += "Archivo sensible en commit $($Sha.Substring(0,7)): $f" }
+    }
+    $diff = @(& git show --format= -m --no-color --no-ext-diff $Sha 2>$null)
+    foreach ($n in (Find-DiffSecrets $diff)) { $problems += "Posible secreto en commit $($Sha.Substring(0,7)): $n" }
+    return $problems
+}
 function Write-Err {
     param([string]$Message)
     [Console]::Error.WriteLine($Message)

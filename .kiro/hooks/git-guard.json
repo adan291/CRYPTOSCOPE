@@ -3,14 +3,14 @@
   "hooks": [
     {
       "name": "Git guard (PreToolUse shell)",
+      "description": "Medida auxiliar (no es frontera de seguridad): bloquea patrones peligrosos conocidos en comandos de shell antes de ejecutarlos.",
       "trigger": "PreToolUse",
-      "description": "Bloquea operaciones sobre main/develop, force push, secretos y comandos destructivos antes de ejecutar comandos de shell.",
-      "matcher": "execute_pwsh|shell|bash|executeBash|executePwsh",
+      "matcher": "shell",
       "action": {
         "type": "command",
-        "command": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/automation/git-guard.ps1",
-        "timeout": 20
-      }
+        "command": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/automation/git-guard.ps1"
+      },
+      "timeout": 20
     }
   ]
 }

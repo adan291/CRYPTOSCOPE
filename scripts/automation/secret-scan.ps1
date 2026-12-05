@@ -1,4 +1,4 @@
-# Escanea cambios (working tree, staged y commits sin publicar) en busca de secretos.
+# Escanea cambios (working tree, staged y CADA commit sin integrar por separado) en busca de secretos.
 # Exit 0 = limpio, 1 = hallazgos. No imprime nunca el valor del secreto.
 param(
     [string]$Base = 'origin/develop'
@@ -21,11 +21,11 @@ foreach ($f in ($files | Where-Object { $_ } | Select-Object -Unique)) {
 $diffs = @()
 $diffs += , @(& git diff 2>$null)
 $diffs += , @(& git diff --cached 2>$null)
-& git rev-parse --verify --quiet $Base *> $null
-if ($LASTEXITCODE -eq 0) { $diffs += , @(& git diff "$Base...HEAD" 2>$null) }
 foreach ($d in $diffs) {
     foreach ($n in (Find-DiffSecrets $d)) { $problems += "Posible secreto en diff: $n" }
 }
+# Cada commit pendiente por separado: un secreto anadido y retirado despues sigue en el historial.
+foreach ($sha in (Get-PendingCommitList -Base $Base)) { $problems += @(Find-CommitSecrets -Sha $sha) }
 # Archivos nuevos sin seguir
 foreach ($f in @(& git ls-files --others --exclude-standard 2>$null)) {
     if ((Test-Path $f -PathType Leaf) -and ((Get-Item $f).Length -lt 1MB)) {
