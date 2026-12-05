@@ -122,11 +122,15 @@ function Get-CodexFindings {
 # Clasificacion del estado de la revision PARA EL SHA ACTUAL. Una revision de otro SHA nunca vale.
 # Resultado: not_requested | pending | clean | findings | failed | unknown
 function Get-CodexClassification {
-    param($ReviewState, $HeadFindings, [string]$HeadSha, [bool]$RequestedForHead)
+    param($ReviewState, $HeadFindings, [string]$HeadSha, [bool]$RequestedForHead, [string]$RequestedAt = '')
     $open = @($HeadFindings | Where-Object { $_ -and -not $_.Resolved })
     if ($ReviewState -and $ReviewState.CommitSha -eq $HeadSha) {
         $s = [string]$ReviewState.Status
-        if ($s -match 'fail|error|cancel|timeout|limit|denied') { return 'failed' }
+        if ($s -match 'fail|error|cancel|timeout|limit|denied') {
+            # Un reintento solicitado despues de ese fallo esta en curso: el estado antiguo no cuenta.
+            if ($RequestedAt -and $ReviewState.Stamp -and ([datetime]$RequestedAt).ToUniversalTime() -gt ([datetime]$ReviewState.Stamp).ToUniversalTime()) { return 'pending' }
+            return 'failed'
+        }
         if ($s -match 'complet|success|done|finish') {
             if ($open.Count -gt 0) { return 'findings' }
             if ($ReviewState.HasUnresolvedFindings -eq $true) { return 'unknown' }
@@ -231,12 +235,12 @@ function New-CodexPrompt {
     return $sb.ToString()
 }
 # ---------- Decision del monitor (pura) ----------
-# Devuelve @{ Action; Reason }. Acciones: wait | request_review | fix | notify | done | stop
+# Devuelve @{ Action; Reason }. Acciones: wait | request_review | retry_review | fix | notify | done | stop
 # Stop lleva Code: human | budget | pr_closed
 function Get-MonitorDecision {
     param(
         [string]$PrState, [string]$Classification, $NewFindings, $Ledger, [int]$MaxCycles,
-        [string]$Mode, [bool]$TreeDirty, [bool]$HeadSynced, $Checks, [string[]]$RequiredChecks
+        [string]$Mode, [bool]$TreeDirty, [bool]$HeadSynced, $Checks, [string[]]$RequiredChecks, [int]$FailedRetries = 0, [int]$MaxRetries = 2
     )
     if ($PrState -ne 'OPEN') { return @{ Action = 'stop'; Code = 'pr_closed'; Reason = "la PR esta $PrState" } }
     if ($TreeDirty -and $Mode -eq 'Fix') { return @{ Action = 'wait'; Reason = 'working tree con cambios sin commit: el monitor no toca trabajo en curso' } }
@@ -249,8 +253,8 @@ function Get-MonitorDecision {
         }
         'pending' { return @{ Action = 'wait'; Reason = 'revision de Codex en curso para este SHA' } }
         'failed' {
-            if ((Get-RequestCount $Ledger) -ge $maxReq) { return @{ Action = 'stop'; Code = 'human'; Reason = 'la revision de Codex fallo de forma persistente' } }
-            return @{ Action = 'request_review'; Reason = 'la revision de Codex fallo; se reintenta una vez por solicitud' }
+            if ($FailedRetries -ge $MaxRetries) { return @{ Action = 'stop'; Code = 'human'; Reason = 'la revision de Codex fallo de forma persistente para este SHA' } }
+            return @{ Action = 'retry_review'; Reason = 'la revision de Codex fallo; reintento acotado (max ' + $MaxRetries + ' por SHA)' }
         }
         'unknown' { return @{ Action = 'stop'; Code = 'human'; Reason = 'estado de revision no interpretable: requiere intervencion humana' } }
         'clean' {
@@ -355,21 +359,33 @@ function Get-CodexSnapshot {
         }
     }
     $receipt = @($reviews | Where-Object { (Test-CodexAuthor $_.user) -and [string]$_.commit_id -eq $head })
-    $class = Get-CodexClassification -ReviewState $state -HeadFindings $headFindings -HeadSha $head -RequestedForHead $requested
+    $reqAt = ''; if ($Ledger -and (Test-LedgerHas $Ledger 'requests' $head)) { $reqAt = [string]$Ledger.requests.$head }
+    $failedRetries = 0; if ($Ledger -and (Test-LedgerHas $Ledger 'failedReviews' $head)) { $failedRetries = [int]$Ledger.failedReviews.$head }
+    $class = Get-CodexClassification -ReviewState $state -HeadFindings $headFindings -HeadSha $head -RequestedForHead $requested -RequestedAt $reqAt
     $checks = ConvertTo-CheckList -Rollup ((Invoke-GhJson -GhArgs @('pr', 'view', "$n", '--json', 'statusCheckRollup')).statusCheckRollup)
     return [pscustomobject]@{
         Pr = $n; Url = [string]$pr.url; PrState = [string]$pr.state; HeadSha = $head
         LocalHead = $LocalHead; HeadSynced = ($LocalHead -eq $head)
         ReviewState = $state; ReviewedShaMatches = [bool]($state -and $state.CommitSha -eq $head)
         ReceiptForHead = ($receipt.Count -gt 0)
-        Classification = $class; RequestedForHead = $requested
+        Classification = $class; RequestedForHead = $requested; FailedRetries = $failedRetries
         HeadFindings = $headFindings; StaleOpenFindings = $stale.Count
         Checks = $checks
     }
 }
 # Solicita una nueva revision: unica escritura permitida hacia GitHub (un comentario).
 function Request-CodexReview {
-    param([int]$Pr, [string]$Sha, $Ledger, [string]$LedgerPath, [int]$MaxRequests)
+    param([int]$Pr, [string]$Sha, $Ledger, [string]$LedgerPath, [int]$MaxRequests, [switch]$Retry)
+    if ($Retry) {
+        # Reintento tras un fallo de Codex: acotado por SHA (contador en failedReviews), no consume el presupuesto de SHAs.
+        $n = 0; if (Test-LedgerHas $Ledger 'failedReviews' $Sha) { $n = [int]$Ledger.failedReviews.$Sha }
+        if ($n -ge 2) { return $false }
+        [void](Invoke-GhRaw -GhArgs @('pr', 'comment', "$Pr", '--body', '@codex review'))
+        Set-LedgerValue $Ledger 'failedReviews' $Sha ($n + 1)
+        Set-LedgerValue $Ledger 'requests' $Sha ((Get-Date).ToUniversalTime().ToString('o'))
+        Save-Ledger -Ledger $Ledger -Path $LedgerPath
+        return $true
+    }
     if (Test-LedgerHas $Ledger 'requests' $Sha) { return $false }
     if ((Get-RequestCount $Ledger) -ge $MaxRequests) { return $false }
     [void](Invoke-GhRaw -GhArgs @('pr', 'comment', "$Pr", '--body', '@codex review'))

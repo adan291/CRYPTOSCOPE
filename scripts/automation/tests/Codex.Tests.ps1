@@ -137,8 +137,8 @@ Describe 'Ledger y deduplicacion' {
 Describe 'Decision del monitor' {
     BeforeAll {
         function script:Decide {
-            param([string]$Class = 'findings', $New = @(1), $Led = (New-Ledger -Pr 1), [string]$Pr = 'OPEN', [string]$Mode = 'Fix', [bool]$Dirty = $false, [bool]$Synced = $true, $Checks = @(), [string[]]$Req = @('Pester'))
-            return (Get-MonitorDecision -PrState $Pr -Classification $Class -NewFindings $New -Ledger $Led -MaxCycles 3 -Mode $Mode -TreeDirty $Dirty -HeadSynced $Synced -Checks $Checks -RequiredChecks $Req)
+            param([string]$Class = 'findings', $New = @(1), $Led = (New-Ledger -Pr 1), [string]$Pr = 'OPEN', [string]$Mode = 'Fix', [bool]$Dirty = $false, [bool]$Synced = $true, $Checks = @(), [string[]]$Req = @('Pester'), [int]$Retries = 0)
+            return (Get-MonitorDecision -PrState $Pr -Classification $Class -NewFindings $New -Ledger $Led -MaxCycles 3 -Mode $Mode -TreeDirty $Dirty -HeadSynced $Synced -Checks $Checks -RequiredChecks $Req -FailedRetries $Retries)
         }
         $script:okCheck = @([pscustomobject]@{ Name = 'Automation CI / Pester (Windows)'; State = 'success' })
     }
@@ -163,11 +163,16 @@ Describe 'Decision del monitor' {
     It 'pending: espera' { (Decide -Class 'pending').Action | Should -Be 'wait' }
     It 'not_requested: solicita revision' { (Decide -Class 'not_requested').Action | Should -Be 'request_review' }
     It 'unknown: humano' { (Decide -Class 'unknown').Code | Should -Be 'human' }
-    It 'failed la primera vez: reintenta; persistente: humano' {
-        (Decide -Class 'failed').Action | Should -Be 'request_review'
-        $l = New-Ledger -Pr 1
-        1..5 | ForEach-Object { Set-LedgerValue $l 'requests' ("s$_") 'x' }
-        (Decide -Class 'failed' -Led $l).Code | Should -Be 'human'
+    It 'failed: reintento acotado (retry_review) y tras 2 reintentos, humano' {
+        (Decide -Class 'failed').Action | Should -Be 'retry_review'
+        (Decide -Class 'failed' -Retries 1).Action | Should -Be 'retry_review'
+        $d = Decide -Class 'failed' -Retries 2
+        $d.Action | Should -Be 'stop'; $d.Code | Should -Be 'human'
+    }
+    It 'un reintento solicitado despues del fallo deja la revision en pending (no se vuelve a pedir)' {
+        $st = Get-CodexReviewState @(New-StateComment $script:sha1 'failed' -Updated '2026-01-01T00:00:00Z')
+        Get-CodexClassification -ReviewState $st -HeadFindings @() -HeadSha $script:sha1 -RequestedForHead $true -RequestedAt '2026-01-01T00:05:00Z' | Should -Be 'pending'
+        Get-CodexClassification -ReviewState $st -HeadFindings @() -HeadSha $script:sha1 -RequestedForHead $true -RequestedAt '2025-12-31T00:00:00Z' | Should -Be 'failed'
     }
     It 'clean con comprobacion obligatoria OK: done' { (Decide -Class 'clean' -Checks $script:okCheck).Action | Should -Be 'done' }
     It 'clean sin la comprobacion obligatoria presente: no declara exito' { (Decide -Class 'clean' -Checks @()).Action | Should -Be 'wait' }

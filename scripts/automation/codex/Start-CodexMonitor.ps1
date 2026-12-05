@@ -34,6 +34,7 @@ $stateDir = Join-Path $root '.cryptoscope'
 foreach ($d in @($stateDir, (Join-Path $stateDir 'logs'), (Join-Path $stateDir 'prompts'))) { if (-not (Test-Path $d)) { New-Item -ItemType Directory -Path $d -Force | Out-Null } }
 $stopFile = Join-Path $stateDir 'monitor.stop'
 $lockFile = Join-Path $stateDir 'monitor.lock'
+$pidFile = Join-Path $stateDir 'monitor.pid'   # el lock es exclusivo y no se puede leer; el PID va aparte
 $statusFile = Join-Path $stateDir 'monitor-status.json'
 $logFile = Join-Path $stateDir ('logs\monitor-{0}.log' -f (Get-Date -Format 'yyyyMMdd'))
 function Write-MonLog {
@@ -61,13 +62,17 @@ try {
     exit 15
 }
 try {
-    $lockStream.SetLength(0)
-    $w = New-Object System.IO.StreamWriter($lockStream); $w.Write("pid=$PID"); $w.Flush()
+    [IO.File]::WriteAllText($pidFile, [string]$PID)
 } catch { }
 # Una marca de parada vieja (de una ejecucion anterior) no debe impedir arrancar.
 if (Test-Path $stopFile) { Remove-Item $stopFile -Force; Write-MonLog 'INFO' 'Marca de parada antigua eliminada al arrancar.' }
 $exitCode = 0
 function Test-StopRequested { return (Test-Path $stopFile) }
+# La rama puede cambiar mientras el monitor espera: se revalida antes de actuar, de modificar y de publicar.
+function Test-OnMonitoredBranch {
+    $cur = Get-CurrentBranch
+    return [bool]($cur -ceq $branch -and (Test-FeatureBranch $cur) -and -not (Test-ProtectedBranch $cur))
+}
 function Wait-Interval {
     param([int]$Seconds, [string]$ListenUrl, $Deadline)
     $end = (Get-Date).AddSeconds($Seconds)
@@ -121,6 +126,7 @@ function Get-ChangedPaths {
 # Valida y publica el resultado de una correccion. Devuelve @{ Ok; Reason; NewHead }.
 function Complete-FixCycle {
     param([int]$Cycle, [string]$HeadBefore)
+    if (-not (Test-OnMonitoredBranch)) { return @{ Ok = $false; Reason = "la rama activa cambio durante la correccion (ahora: '$(Get-CurrentBranch)'); no se hace commit ni push" } }
     $changes = @(Get-ChangedPaths)
     if ($changes.Count -eq 0) { return @{ Ok = $false; Reason = 'el agente no modifico ningun archivo (sin cambios que publicar)' } }
     $protected = @(Find-ProtectedPathChanges -Paths ($changes | ForEach-Object { $_.Path }))
@@ -136,12 +142,15 @@ function Complete-FixCycle {
     if ($LASTEXITCODE -ne 0) { return @{ Ok = $false; Reason = 'las pruebas Pester fallan tras la correccion (ver .cryptoscope/logs/tests-last.log)' } }
     & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $auto 'quality-gate.ps1') -Base $Base *> (Join-Path $stateDir 'logs\gate-last.log')
     if ($LASTEXITCODE -ne 0) { return @{ Ok = $false; Reason = 'quality-gate fallo tras la correccion (ver .cryptoscope/logs/gate-last.log)' } }
+    if (-not (Test-OnMonitoredBranch)) { return @{ Ok = $false; Reason = 'la rama activa cambio antes del commit; se cancela' } }
     & git add -A
     $msg = "fix: atender revision automatica de Codex (ciclo $Cycle, $($HeadBefore.Substring(0,7)))"
     & git commit -q -m $msg
     if ($LASTEXITCODE -ne 0) { return @{ Ok = $false; Reason = 'git commit fallo' } }
+    $curBranch = Get-CurrentBranch
+    if (-not (Test-OnMonitoredBranch)) { return @{ Ok = $false; Reason = 'la rama activa cambio antes del push; se cancela' } }
     $pushCmd = "git push origin $branch"
-    $why = Test-CommandSafety -Command $pushCmd -Branch $branch
+    $why = Test-CommandSafety -Command $pushCmd -Branch $curBranch
     if ($why) { return @{ Ok = $false; Reason = "push bloqueado por la guardia: $why" } }
     & git push origin $branch
     if ($LASTEXITCODE -ne 0) { return @{ Ok = $false; Reason = 'git push normal fallo (no se usa force)' } }
@@ -165,6 +174,7 @@ $lastLoggedReason = ''
 try {
     while ($true) {
         if (Test-StopRequested) { Stop-Monitor 13 'detenido manualmente (monitor.stop)'; break }
+        if (-not (Test-OnMonitoredBranch)) { Stop-Monitor 10 "la rama activa ya no es '$branch' (ahora: '$(Get-CurrentBranch)'). El monitor no actua sobre otra rama."; break }
         if ((Get-Date) -ge $deadline) { Stop-Monitor 11 "tiempo maximo de espera ($TimeoutMinutes min) agotado"; break }
         $localHead = ([string](& git rev-parse HEAD)).Trim()
         $headDate = ([string](& git log -1 --format=%cI HEAD)).Trim()
@@ -186,7 +196,7 @@ try {
         }
         $script:consecErrors = 0
         $new = @(Get-NewFindings -Findings $snap.HeadFindings -Ledger $ledger)
-        $dec = Get-MonitorDecision -PrState $snap.PrState -Classification $snap.Classification -NewFindings $new -Ledger $ledger -MaxCycles $MaxCycles -Mode $Mode -TreeDirty $dirty -HeadSynced $snap.HeadSynced -Checks $snap.Checks -RequiredChecks $RequiredChecks
+        $dec = Get-MonitorDecision -PrState $snap.PrState -Classification $snap.Classification -NewFindings $new -Ledger $ledger -MaxCycles $MaxCycles -Mode $Mode -TreeDirty $dirty -HeadSynced $snap.HeadSynced -Checks $snap.Checks -RequiredChecks $RequiredChecks -FailedRetries $snap.FailedRetries
         $line = "PR #$($snap.Pr) sha=$($snap.HeadSha.Substring(0,7)) revision=$($snap.Classification) nuevos=$($new.Count) ciclos=$($ledger.cycles)/$MaxCycles -> $($dec.Action): $($dec.Reason)"
         if ($line -ne $lastLoggedReason) { Write-MonLog 'INFO' $line; $lastLoggedReason = $line }
         Write-Status 'running' @{ pr = $snap.Pr; sha = $snap.HeadSha; classification = $snap.Classification; decision = $dec.Action; reason = $dec.Reason; cycles = [int]$ledger.cycles }
@@ -201,6 +211,14 @@ try {
                 else {
                     $ok = Request-CodexReview -Pr $snap.Pr -Sha $snap.HeadSha -Ledger $ledger -LedgerPath $ledgerPath -MaxRequests ($MaxCycles + 2)
                     Write-MonLog 'INFO' "Solicitud de @codex review para $($snap.HeadSha.Substring(0,7)): $ok"
+                }
+            }
+            'retry_review' {
+                if ($DryRun) { Write-MonLog 'INFO' '[DryRun] se reintentaria @codex review tras el fallo.' }
+                else {
+                    $ok = Request-CodexReview -Pr $snap.Pr -Sha $snap.HeadSha -Ledger $ledger -LedgerPath $ledgerPath -MaxRequests ($MaxCycles + 2) -Retry
+                    Write-MonLog 'INFO' "Reintento de @codex review para $($snap.HeadSha.Substring(0,7)): $ok"
+                    if (-not $ok) { Stop-Monitor 10 'no se pudo reintentar la revision (limite de reintentos)'; break }
                 }
             }
             'notify' {
@@ -219,6 +237,7 @@ try {
                 [IO.File]::WriteAllText($pp, (New-CodexPrompt -Findings $new -Sha $snap.HeadSha -Cycle $cycle -Branch $branch), (New-Object System.Text.UTF8Encoding($false)))
                 $rel = ('.cryptoscope/prompts/' + (Split-Path -Leaf $pp))
                 Write-MonLog 'INFO' "Ciclo ${cycle}/${MaxCycles}: $($new.Count) hallazgo(s) enviados al agente como datos no confiables."
+                if (-not (Test-OnMonitoredBranch)) { Stop-Monitor 10 'la rama activa cambio antes de lanzar al agente'; break }
                 $r = Invoke-KiroFix -PromptRel $rel -Cycle $cycle
                 if (-not $r.Ok) { Stop-Monitor 10 "ciclo ${cycle}: $($r.Reason)"; break }
                 $c = Complete-FixCycle -Cycle $cycle -HeadBefore $snap.HeadSha
@@ -235,6 +254,6 @@ try {
     }
 } finally {
     if (Test-Path $stopFile) { Remove-Item $stopFile -Force -ErrorAction SilentlyContinue }
-    if ($lockStream) { $lockStream.Dispose() }
+    if ($lockStream) { $lockStream.Dispose(); Remove-Item $pidFile -Force -ErrorAction SilentlyContinue }
 }
 exit $script:exitCode

@@ -22,8 +22,14 @@ for ($i = 0; $i -lt 20; $i++) {
     if (-not $still) { Write-Output 'Monitor detenido.'; exit 0 }
 }
 if ($Force) {
-    $txt = (Get-Content $lock -Raw -ErrorAction SilentlyContinue)
-    if ($txt -match 'pid=(\d+)') { & taskkill /PID $Matches[1] /T /F | Out-Null; Write-Output "Proceso $($Matches[1]) terminado a la fuerza." ; exit 0 }
+    $pf = Join-Path $dir 'monitor.pid'
+    $txt = if (Test-Path $pf) { (Get-Content $pf -Raw).Trim() } else { '' }
+    if ($txt -match '^\d+$') {
+        $proc = Get-Process -Id ([int]$txt) -ErrorAction SilentlyContinue
+        if ($proc -and $proc.ProcessName -match '^(powershell|pwsh)$') { & taskkill /PID $txt /T /F | Out-Null; Write-Output "Proceso $txt terminado a la fuerza."; exit 0 }
+        Write-Err "stop-monitor: el PID $txt no corresponde a un proceso PowerShell; no se termina."; exit 1
+    }
+    Write-Err 'stop-monitor: no se encontro monitor.pid.'; exit 1
 }
 Write-Output 'El monitor sigue activo (puede estar terminando una correccion). Reintenta o usa -Force.'
 exit 2

@@ -63,7 +63,9 @@ Rutas que nunca se publican desde una corrección automática: `.git/`, `.github
 3. Decide:
    - PR cerrada o mergeada: termina (`14`).
    - Working tree con cambios sin commit (modo Fix) o HEAD distinto del de la PR: espera. No toca trabajo en curso.
-   - `not_requested` o `failed`: publica `@codex review` (con presupuesto).
+   - La rama activa distinta de la monitorizada (o protegida): termina con `10` sin actuar. Se revalida en cada vuelta, antes de lanzar al agente, antes del commit y antes del push.
+   - `not_requested`: publica `@codex review` (con presupuesto).
+   - `failed`: reintenta `@codex review` como máximo 2 veces por SHA; un reintento posterior al fallo cuenta como `pending`. Si persiste, termina con `10`.
    - `pending`: espera.
    - `findings`: modo `Fix`, ciclo de corrección; modo `Notify`, escribe el prompt en `.cryptoscope/prompts/` y termina con `10` para que lo entregues a Kiro.
    - `clean`: si las comprobaciones obligatorias (por defecto, las que contienen `Pester`) han pasado para el SHA, termina con éxito (`0`). Si faltan o están en curso, espera. Si alguna falla, termina con `10`.
@@ -144,7 +146,7 @@ Desde otra ventana, en el repositorio:
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\automation\codex\Stop-CodexMonitor.ps1
 ```
 
-Crea `.cryptoscope/monitor.stop`. El monitor la comprueba cada segundo (también durante la espera y durante una corrección) y termina con `13`. Si no responde en 20 segundos: `Stop-CodexMonitor.ps1 -Force` termina el proceso. En la propia ventana, `Ctrl+C`.
+Crea `.cryptoscope/monitor.stop`. El monitor la comprueba cada segundo (también durante la espera y durante una corrección) y termina con `13`. Si no responde en 20 segundos: `Stop-CodexMonitor.ps1 -Force` termina el proceso (lee su PID de `.cryptoscope/monitor.pid` y comprueba que sea un proceso PowerShell). En la propia ventana, `Ctrl+C`.
 
 ## Registro y estado
 
@@ -157,7 +159,7 @@ Todo `.cryptoscope/` está en `.gitignore`.
 
 ## Concurrencia
 
-El monitor mantiene abierto `.cryptoscope/monitor.lock` en modo exclusivo mientras vive. Una segunda instancia sale con `15`. Si el proceso muere, el sistema libera el archivo y no queda bloqueo huérfano.
+El monitor mantiene abierto `.cryptoscope/monitor.lock` en modo exclusivo mientras vive. Una segunda instancia sale con `15`. Si el proceso muere, el sistema libera el archivo y no queda bloqueo huérfano. El PID se guarda aparte, en `.cryptoscope/monitor.pid`, porque el archivo de lock no se puede leer mientras está bloqueado.
 
 ## Pruebas realizadas con Kiro CLI 3.5.0
 
