@@ -3,7 +3,9 @@
 Estado: borrador. No iniciar T1 hasta aprobar requisitos/diseño y completar T0.
 Cada tarea es pequeña y termina con una verificación ejecutable. Una tarea no se marca hecha si su verificación falla.
 
-Leyenda: `[ ]` pendiente.
+Leyenda: `[ ]` pendiente, `[x]` hecha (PR mergeada en `develop`).
+
+Proceso de entrega: cada tarea sigue `.kiro/specs/delivery-workflow/` (rama `feature/tNN-<slug>`, PR hacia `develop` con `/deliver`, espera a la revisión de Codex hasta monitor en `0`, merge por el usuario). Una tarea no está hecha hasta que su PR está mergeada.
 
 ## Fase C — Revisión crítica
 
@@ -11,7 +13,7 @@ Leyenda: `[ ]` pendiente.
 
 ## Cimientos
 
-- [ ] **T1** Repositorio y esqueleto Maven multi-módulo (`domain`, `application`, 4 adaptadores, `api`, `app`), JDK 21 vía toolchain, `release=21`, `maven-enforcer` (JDK ≥ 21, sin SNAPSHOT, convergencia), `.gitignore`, `git init`. Req: NFR-001. Verif.: `mvn -q verify` en verde con JDK 25 por defecto y compila con release 21.
+- [ ] **T1** Repositorio y esqueleto Maven multi-módulo (`domain`, `application`, 4 adaptadores, `api`, `app`), JDK 21 vía toolchain, `release=21`, `maven-enforcer` (JDK ≥ 21, sin SNAPSHOT, convergencia), `.gitignore`, `git init` (repositorio y `.gitignore` ya existen: solo ampliar `.gitignore` si hace falta). Req: NFR-001. Verif.: `mvn -q verify` en verde con JDK 25 por defecto y compila con release 21.
 - [ ] **T2** Pruebas de arquitectura (ArchUnit) y restricciones de dependencias por módulo. Req: NFR-002, 003, 004, 016. Verif.: test que falla si `domain` importa `org.springframework`; comprobado introduciendo una violación temporal.
 - [ ] **T3** Dominio base: identificadores, `Location`, `Confidence`, `Classification`, `Category`, `Attribute`, `Evidence`, `Finding` (inmutable, validado). Req: FR-028. Verif.: tests unitarios de invariantes.
 - [ ] **T4** `FindingId` determinista y orden canónico. Req: FR-014. Verif.: tests de estabilidad e independencia de `runId`.
