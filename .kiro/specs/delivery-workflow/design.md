@@ -29,8 +29,9 @@ Solo hay una tarea en curso a la vez. La cadena de dependencias de `tasks.md` es
 # Publicar (primero sin efectos)
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\automation\deliver.ps1 -Title "<titulo>" -Summary "<resumen>" -Limitations "<limites>" -CommitMessage "<mensaje>" -DryRun
 
-# Esperar a Codex
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\automation\codex\Start-CodexMonitor.ps1 -Mode Notify -RequiredChecks Pester,"Maven verify"
+# Esperar a Codex. -Command (no -File): con -File un parámetro [string[]] recibe
+# "Pester,Maven verify" como un único elemento y la comprobación nunca coincide.
+powershell -NoProfile -ExecutionPolicy Bypass -Command "& .\scripts\automation\codex\Start-CodexMonitor.ps1 -Mode Notify -RequiredChecks 'Pester','Maven verify'; exit `$LASTEXITCODE"
 
 # Estado al retomar una sesión (solo lectura)
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\automation\codex\Get-CodexState.ps1
