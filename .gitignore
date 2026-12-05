@@ -1,0 +1,27 @@
+# Secretos
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+*.jks
+*.keystore
+id_rsa
+id_ed25519
+
+# Build
+target/
+*.class
+*.log
+
+# IDE / SO
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Estado local de la automatizacion (monitor, ledger, logs, prompts)
+.cryptoscope/

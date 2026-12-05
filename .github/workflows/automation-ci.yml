@@ -1,0 +1,107 @@
+name: Automation CI
+
+# Validacion independiente de la automatizacion (no depende de hooks ni de agentes locales).
+# Este workflow no incluye ningun mecanismo para omitir comprobaciones.
+on:
+  pull_request:
+    branches: [main, develop]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: automation-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PESTER_VERSION: '5.5.0'
+
+jobs:
+  pester:
+    name: Pester (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Instalar Pester ${{ env.PESTER_VERSION }}
+        shell: powershell
+        run: |
+          Set-PSRepository PSGallery -InstallationPolicy Trusted
+          Install-Module Pester -RequiredVersion $env:PESTER_VERSION -Scope CurrentUser -Force -SkipPublisherCheck
+          $m = Get-Module -ListAvailable Pester | Where-Object { $_.Version -eq [version]$env:PESTER_VERSION }
+          if (-not $m) { throw "Pester $env:PESTER_VERSION no se instalo." }
+          "Pester $($m.Version) instalado."
+
+      - name: Ejecutar pruebas Pester
+        id: pester
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File scripts/automation/run-tests.ps1 -ResultPath test-results/pester.xml
+          exit $LASTEXITCODE
+
+      - name: Publicar resultados
+        if: always()
+        shell: powershell
+        run: |
+          $xml = 'test-results/pester.xml'
+          $lines = @('## Pruebas de automatizacion (Pester ' + $env:PESTER_VERSION + ')')
+          if (-not (Test-Path $xml)) {
+            $lines += 'No se genero el archivo de resultados: las pruebas NO se ejecutaron o fallaron antes de empezar.'
+            $lines | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+            exit 1
+          }
+          [xml]$r = Get-Content $xml -Raw
+          $t = $r.'test-results'
+          $total = [int]$t.total; $failed = [int]$t.failures; $errors = [int]$t.errors; $skipped = [int]$t.skipped + [int]$t.ignored
+          $lines += "- Total: $total"
+          $lines += "- Superadas: $($total - $failed - $errors - $skipped)"
+          $lines += "- Fallidas: $($failed + $errors)"
+          $lines += "- Omitidas: $skipped"
+          if ($total -lt 1) { $lines += '**No se ejecuto ninguna prueba: se considera fallo.**' }
+          $lines | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          if ($total -lt 1 -or ($failed + $errors) -gt 0) { exit 1 }
+
+      - name: Subir resultados
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pester-results
+          path: test-results/pester.xml
+          if-no-files-found: warn
+
+  maven:
+    name: Maven verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Detectar pom.xml
+        id: detect
+        run: |
+          if [ -f pom.xml ]; then echo "present=true" >> "$GITHUB_OUTPUT"; else echo "present=false" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Estado
+        run: |
+          if [ "${{ steps.detect.outputs.present }}" = "true" ]; then
+            echo "### Maven verify: se ejecuta (pom.xml presente)" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "### Maven verify: OMITIDO (no existe pom.xml). No se ha ejecutado ninguna prueba Maven." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Configurar JDK 21
+        if: steps.detect.outputs.present == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: mvn verify
+        if: steps.detect.outputs.present == 'true'
+        run: mvn -B -ntp verify

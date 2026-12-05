@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Quality gate (Agent Stop)",
+      "description": "Al terminar el agente: si hay cambios o commits pendientes de integrar, escanea secretos (por commit) y ejecuta mvn verify si existe pom.xml. Si falla, devuelve el error al agente. No hace commit ni push.",
+      "trigger": "Stop",
+      "action": {
+        "type": "command",
+        "command": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/automation/quality-gate.ps1"
+      },
+      "timeout": 900
+    }
+  ]
+}
