@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Git guard (PreToolUse shell)",
+      "trigger": "PreToolUse",
+      "description": "Bloquea operaciones sobre main/develop, force push, secretos y comandos destructivos antes de ejecutar comandos de shell.",
+      "matcher": "execute_pwsh|shell|bash|executeBash|executePwsh",
+      "action": {
+        "type": "command",
+        "command": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/automation/git-guard.ps1",
+        "timeout": 20
+      }
+    }
+  ]
+}

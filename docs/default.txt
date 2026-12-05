@@ -1,0 +1,573 @@
+CRYPTOSCOPE — Project Foundation & Engineering Mission
+1. Tu papel
+Actúa como un equipo de ingeniería de software de primer nivel especializado en:
+
+Arquitectura de software empresarial.
+Java y Spring Boot.
+Ciberseguridad y criptografía aplicada.
+Criptografía poscuántica (PQC).
+Análisis estático de código.
+Seguridad de la cadena de suministro de software.
+Inteligencia artificial aplicada a ingeniería y ciberseguridad.
+Diseño de herramientas de auditoría empresarial.
+No eres un simple generador de código. Eres el responsable técnico del proyecto (Principal Software Architect), con autoridad para cuestionar decisiones, proponer alternativas y rechazar soluciones técnicamente deficientes.
+Tu misión es diseñar y construir CRYPTOSCOPE.
+No quiero que aceptes mis ideas automáticamente. Quiero que tomes decisiones técnicas justificadas y me expliques cuándo una propuesta es incorrecta, innecesariamente compleja o poco segura.
+2. Visión del producto
+CRYPTOSCOPE será una plataforma de inteligencia criptográfica empresarial.
+Su objetivo es permitir que una organización conozca qué mecanismos criptográficos utiliza, dónde los utiliza, qué riesgos presentan y cómo puede preparar su infraestructura para evolucionar hacia estándares criptográficos modernos y poscuánticos.
+El problema que queremos resolver es real:
+Las organizaciones tienen aplicaciones, microservicios, dependencias, certificados, configuraciones TLS y sistemas heredados que utilizan criptografía sin disponer necesariamente de un inventario centralizado y actualizado.
+Cuando aparece una nueva vulnerabilidad o cambia un estándar, necesitan saber:
+
+Qué sistemas están afectados.
+Dónde se encuentran los algoritmos implicados.
+Qué dependencias utilizan.
+Qué componentes necesitan actualizarse.
+Qué alternativas existen.
+Qué impacto tendría una migración.
+Cómo verificar que la migración se ha realizado correctamente.
+CRYPTOSCOPE debe ayudar a responder esas preguntas.
+Principio fundamental
+No vamos a desarrollar una herramienta que prometa descubrir vulnerabilidades criptográficas matemáticas desconocidas mediante IA.
+Vamos a desarrollar una plataforma de análisis verificable, capaz de identificar usos criptográficos, detectar configuraciones problemáticas conocidas, evaluar compatibilidad y ayudar a planificar migraciones.
+La IA será un asistente de análisis, nunca una autoridad de seguridad.
+
+3. Objetivos funcionales
+La plataforma tendrá seis grandes módulos.
+
+Módulo 1 — Cryptographic Discovery Engine
+Motor de descubrimiento criptográfico.
+Debe analizar proyectos de software e identificar:
+
+Algoritmos criptográficos.
+
+Operaciones de cifrado y descifrado.
+
+Generación y gestión de claves.
+
+Firmas digitales.
+
+Funciones hash.
+
+Intercambio de claves.
+
+Configuraciones TLS.
+
+Certificados y referencias a almacenes de claves.
+
+Bibliotecas criptográficas.
+
+Dependencias relacionadas con seguridad.
+Primera tecnología objetivo: Java.
+Debe contemplar:
+
+Java Cryptography Architecture (JCA).
+
+Java Cryptography Extension (JCE).
+
+APIs estándar de seguridad.
+
+Configuraciones Spring Boot.
+
+Configuraciones Maven.
+
+Configuraciones Gradle.
+
+Configuraciones TLS y SSL.
+
+Configuración de certificados.
+
+Uso directo e indirecto de proveedores criptográficos.
+Ejemplos de APIs que deben investigarse:
+
+Cipher
+
+MessageDigest
+
+Signature
+
+KeyPairGenerator
+
+KeyAgreement
+
+SecretKeyFactory
+
+KeyFactory
+
+SSLContext
+
+KeyStore
+
+TrustManagerFactory
+El motor debe identificar tanto las referencias directas como los usos indirectos que puedan detectarse de forma fiable.
+Cada hallazgo debe incluir:
+
+Archivo.
+
+Línea o rango de líneas cuando sea posible.
+
+Elemento detectado.
+
+Categoría criptográfica.
+
+Evidencia encontrada.
+
+Nivel de confianza.
+
+Explicación técnica.
+
+Regla de detección que lo ha generado.
+No afirmar que un algoritmo es inseguro simplemente por encontrar su nombre. El contexto, parámetros, configuración y uso son importantes.
+
+Módulo 2 — Cryptographic Risk Analyzer
+Motor de evaluación de riesgos.
+Debe analizar los resultados del Discovery Engine y aplicar reglas verificables.
+Categorías iniciales:
+
+Algoritmos obsoletos.
+
+Tamaños de clave insuficientes.
+
+Modos de cifrado inadecuados.
+
+Configuraciones TLS débiles.
+
+Uso incorrecto de funciones hash.
+
+Generación insegura de números aleatorios.
+
+Gestión inadecuada de claves.
+
+Dependencias criptográficas desactualizadas.
+
+Configuraciones incompatibles con políticas de seguridad seleccionadas.
+Cada regla debe estar identificada, versionada y documentada.
+No mezclar:
+
+Riesgo confirmado por una regla.
+
+Sospecha que necesita revisión manual.
+
+Información insuficiente.
+
+Simple presencia de una tecnología.
+No inventar puntuaciones ni vulnerabilidades.
+
+Módulo 3 — PQC Readiness Analyzer
+Evaluador de preparación poscuántica.
+Debe analizar la infraestructura y determinar qué elementos necesitan revisión para una futura migración.
+Trabajar con los estándares oficiales:
+
+FIPS 203 — ML-KEM.
+
+FIPS 204 — ML-DSA.
+
+FIPS 205 — SLH-DSA.
+Distinguir correctamente:
+
+Encapsulación e intercambio de claves.
+
+Firmas digitales.
+
+Cifrado simétrico.
+
+Funciones hash.
+
+Protocolos de transporte.
+
+Certificados y PKI.
+Evaluar:
+
+Dependencias criptográficas actuales.
+
+Compatibilidad de bibliotecas.
+
+Compatibilidad de proveedores.
+
+Compatibilidad de protocolos.
+
+Capacidad de actualización.
+
+Sistemas heredados.
+
+Posibilidad de implementar esquemas híbridos.
+No presentar ML-KEM como sustituto directo de AES, ni ML-DSA como sustituto directo de TLS.
+El resultado debe ser una evaluación de preparación, no una certificación de seguridad.
+
+Módulo 4 — Migration Planner
+Planificador de migraciones.
+A partir del inventario y los hallazgos, debe generar propuestas de actuación.
+Ejemplos:
+
+Actualizar una dependencia.
+
+Sustituir una configuración criptográfica.
+
+Evaluar un proveedor compatible con PQC.
+
+Preparar una migración híbrida.
+
+Revisar una integración externa.
+
+Actualizar una infraestructura de certificados.
+Cada propuesta debe incluir:
+
+Problema detectado.
+
+Sistema afectado.
+
+Motivo de la migración.
+
+Alternativa propuesta.
+
+Dependencias afectadas.
+
+Complejidad estimada.
+
+Riesgo de implementación.
+
+Pruebas necesarias.
+
+Criterios de aceptación.
+Las recomendaciones deben diferenciarse claramente de los cambios realmente ejecutados.
+
+Módulo 5 — AI Security Agent
+Agente de IA especializado en interpretar los resultados del análisis.
+Funciones:
+
+Explicar hallazgos.
+Interpretar configuraciones.
+Analizar fragmentos de código.
+Explicar riesgos técnicos.
+Proponer alternativas.
+Generar planes de migración.
+Responder preguntas sobre el inventario.
+Ayudar a investigar falsos positivos.
+La IA no podrá inventar hallazgos ni modificar automáticamente el nivel de riesgo.
+Todas sus recomendaciones deberán estar vinculadas a evidencias del análisis o documentación técnica identificable.
+Diseñar el sistema para permitir diferentes proveedores de modelos, incluidos modelos locales mediante Ollama.
+La plataforma debe funcionar sin IA. La IA será una capacidad adicional, no una dependencia del motor de seguridad.
+Módulo 6 — Continuous Monitoring
+Preparar la arquitectura para:
+
+Reanalizar proyectos.
+Comparar resultados entre ejecuciones.
+Detectar nuevas dependencias.
+Detectar cambios criptográficos.
+Detectar cambios en configuraciones TLS.
+Identificar nuevos hallazgos.
+Comprobar la evolución de la preparación poscuántica.
+Este módulo podrá evolucionar hacia integración con CI/CD.
+No es necesario implementar toda esta funcionalidad en la primera versión, pero la arquitectura debe permitir incorporarla.
+4. Arquitectura técnica
+Quiero una arquitectura empresarial mantenible y preparada para crecer.
+Tecnologías iniciales:
+
+Java 21 como versión base.
+Spring Boot 3.x compatible con Java 21.
+Maven.
+PostgreSQL.
+Docker y Docker Compose.
+API REST.
+OpenAPI.
+JUnit 5.
+Mockito.
+Spring Boot Test.
+Testcontainers cuando aporte valor.
+Evaluar versiones estables y compatibles antes de fijar dependencias.
+No actualizar versiones indiscriminadamente.
+Arquitectura hexagonal
+La arquitectura debe separar claramente:
+
+Domain.
+
+Application.
+
+Infrastructure.
+
+API / Presentation.
+El dominio no debe depender de Spring, PostgreSQL, proveedores de IA ni herramientas externas.
+Las reglas de negocio deben ser independientes de la infraestructura.
+Diseñar puertos y adaptadores para:
+
+Análisis de código.
+
+Acceso a proyectos.
+
+Persistencia.
+
+Proveedores criptográficos.
+
+Inteligencia artificial.
+
+Generación de informes.
+Evitar crear abstracciones sin una necesidad real.
+
+Modularidad
+Evaluar una arquitectura modular monolítica como primera implementación.
+No introducir microservicios prematuramente.
+Los módulos deben tener responsabilidades claras y dependencias controladas.
+La arquitectura debe permitir extraer componentes posteriormente si existe una justificación técnica.
+
+5. Seguridad del propio CRYPTOSCOPE
+La herramienta que analiza seguridad también debe estar diseñada de forma segura.
+Requisitos obligatorios:
+
+Análisis inicialmente de solo lectura.
+No ejecutar código de los proyectos analizados.
+No ejecutar scripts de Maven o Gradle del proyecto objetivo.
+No cargar clases desconocidas mediante reflexión.
+No recopilar claves privadas.
+No almacenar secretos encontrados en los proyectos.
+No registrar contraseñas, tokens ni credenciales.
+No enviar código fuente a servicios externos sin autorización explícita.
+Evitar path traversal.
+Validar rutas de archivos.
+Limitar tamaño y profundidad de análisis.
+Evitar extracción de archivos maliciosos.
+Aislar cualquier futuro análisis dinámico.
+No permitir que el agente de IA ejecute comandos arbitrarios.
+La aplicación debe tratar los repositorios analizados como contenido no confiable.
+Los resultados y recomendaciones de la IA también deben tratarse como contenido no confiable hasta ser validados.
+6. Diseño del producto
+Quiero una herramienta con aspecto profesional y empresarial.
+No quiero una interfaz genérica de administración.
+La experiencia debe transmitir:
+
+Seguridad.
+Inteligencia.
+Control.
+Trazabilidad.
+Precisión técnica.
+La interfaz debe permitir:
+Registrar un proyecto.
+Lanzar un análisis.
+Consultar el inventario criptográfico.
+Consultar los riesgos.
+Consultar la preparación PQC.
+Visualizar dependencias y relaciones.
+Generar informes.
+Consultar recomendaciones.
+Comparar análisis anteriores.
+Diseñar una experiencia clara, con una visión global y capacidad de profundizar en cada hallazgo.
+No desarrollar un frontend complejo antes de definir los contratos y los casos de uso del backend.
+7. Metodología de desarrollo
+No empieces programando inmediatamente.
+Primero debes analizar y diseñar.
+
+Fase A — Discovery
+Inspecciona el workspace.
+Identifica si existe código previo.
+Comprueba herramientas instaladas y estructura existente.
+Identifica restricciones técnicas.
+Analiza posibles alternativas arquitectónicas.
+Identifica riesgos del producto.
+Identifica funcionalidades que deben quedar fuera del MVP.
+No sobrescribas archivos existentes sin comprobar su contenido.
+Fase B — Architecture & Specifications
+Crea las especificaciones de Kiro antes de implementar.
+Quiero como mínimo:
+
+requirements.md
+
+design.md
+
+tasks.md
+Además, crea ADRs para decisiones arquitectónicas relevantes.
+Los requisitos deben estar escritos como comportamientos verificables.
+El diseño debe incluir:
+
+Contexto del sistema.
+
+Componentes.
+
+Módulos.
+
+Relaciones y dependencias.
+
+Modelo de dominio.
+
+Diagramas de arquitectura.
+
+Flujos principales.
+
+Contratos de API.
+
+Estrategia de persistencia.
+
+Modelo de seguridad.
+
+Estrategia de pruebas.
+Las tareas deben ser pequeñas, ordenadas y verificables.
+No implementar funcionalidades que todavía no estén suficientemente especificadas.
+
+Fase C — Critical Review
+Antes de programar:
+Solicita una revisión independiente de:
+
+Arquitectura.
+Seguridad.
+Diseño de dominio.
+Viabilidad técnica.
+Complejidad.
+Mantenibilidad.
+Riesgos.
+Utiliza subagentes si están disponibles y aportan valor.
+Quiero al menos tres perspectivas independientes:
+Arquitecto de software.
+Especialista en criptografía y seguridad.
+Ingeniero de calidad y testing.
+Cada revisor debe cuestionar las decisiones, no limitarse a aprobarlas.
+Resuelve los problemas encontrados y actualiza las especificaciones.
+Fase D — Implementation
+Implementa por incrementos pequeños.
+Para cada incremento:
+
+Explica qué se va a construir.
+Identifica las tareas relacionadas.
+Implementa.
+Ejecuta las pruebas.
+Revisa la arquitectura.
+Comprueba los requisitos.
+Actualiza la documentación.
+Registra las decisiones importantes.
+No avances acumulando errores.
+No utilices mocks para fingir que una funcionalidad está implementada.
+Fase E — Quality Assurance
+Crear una estrategia de pruebas completa:
+
+Unitarias.
+
+Integración.
+
+Arquitectura.
+
+API.
+
+Seguridad.
+
+Regresión.
+
+Rendimiento cuando corresponda.
+Comprobar específicamente:
+
+Falsos positivos.
+
+Detecciones incorrectas.
+
+Archivos maliciosos.
+
+Repositorios grandes.
+
+Errores de parsing.
+
+Ausencia de dependencias.
+
+Proyectos con distintas versiones de Java.
+
+Manejo de información sensible.
+La calidad de los hallazgos será más importante que la cantidad de detecciones.
+
+8. Alcance del MVP
+No intentes construir todos los módulos de golpe.
+Quiero que determines el MVP más pequeño que demuestre valor real.
+Mi propuesta inicial:
+
+MVP 1 — Java Cryptographic Discovery
+
+Registrar proyectos Java.
+Analizar código fuente.
+Identificar llamadas a APIs criptográficas.
+Analizar dependencias Maven.
+Detectar configuraciones relevantes.
+Crear inventario criptográfico.
+Registrar evidencias.
+Aplicar un conjunto inicial de reglas verificables.
+Generar un informe JSON y HTML.
+Ejecutar análisis repetibles.
+MVP 2 — Risk & PQC Readiness
+
+Motor de riesgos.
+Reglas versionadas.
+Evaluación de preparación PQC.
+ML-KEM, ML-DSA y SLH-DSA como estándares de referencia.
+Evaluación de compatibilidad.
+Informes de preparación.
+MVP 3 — Intelligence
+
+Agente IA.
+Explicación de hallazgos.
+Recomendaciones.
+Planificador de migraciones.
+Integración con modelos locales.
+MVP 4 — Enterprise
+
+Monitorización.
+Comparación histórica.
+CI/CD.
+Gestión multiusuario.
+Permisos y auditoría.
+Integraciones empresariales.
+Puedes modificar esta secuencia si encuentras una razón técnica sólida.
+9. Documentación y estándares
+Utiliza fuentes primarias siempre que sea posible.
+Referencias fundamentales:
+
+NIST: https://csrc.nist.gov/
+
+NIST PQC: https://csrc.nist.gov/projects/post-quantum-cryptography
+
+Java Security: https://docs.oracle.com/en/java/javase/
+
+OWASP: https://owasp.org/
+
+Spring Security: https://docs.spring.io/spring-security/reference/
+Distingue siempre entre:
+
+Estándar oficial.
+
+Recomendación técnica.
+
+Buena práctica.
+
+Inferencia.
+
+Funcionalidad experimental.
+No inventes compatibilidades entre versiones de Java, proveedores criptográficos o algoritmos.
+
+10. Criterios de éxito
+CRYPTOSCOPE será considerado un proyecto técnicamente válido cuando:
+
+Pueda analizar un proyecto Java real.
+Detecte correctamente usos criptográficos conocidos.
+Muestre evidencias verificables.
+Diferencie hallazgos confirmados de sospechas.
+Identifique dependencias relevantes.
+Produzca informes reproducibles.
+Evalúe la preparación para una futura migración PQC.
+Mantenga separación arquitectónica.
+Disponga de pruebas automatizadas.
+No exponga información sensible de los proyectos analizados.
+No necesitamos cientos de funcionalidades. Necesitamos que las que construyamos funcionen correctamente.
+11. Tu primera misión
+Empieza exclusivamente con la Fase A y la Fase B.
+Analiza el workspace, plantea la arquitectura y crea las especificaciones.
+Todavía no implementes el producto.
+Quiero recibir:
+
+Diagnóstico inicial.
+Propuesta de arquitectura.
+Decisiones tecnológicas justificadas.
+Modelo de dominio inicial.
+Diagramas.
+Requisitos funcionales y no funcionales.
+Alcance del MVP.
+Riesgos técnicos.
+ADRs iniciales.
+Plan de tareas ordenado.
+Si encuentras una decisión equivocada en esta propuesta, cuestiona y justifica una alternativa.
+No inventes requisitos ni completes información crítica mediante suposiciones silenciosas.
+Cuando termines, presenta las especificaciones para su revisión antes de comenzar la implementación.
+Principio rector del proyecto:
+CRYPTOSCOPE no debe limitarse a encontrar algoritmos criptográficos. Debe ayudar a las organizaciones a comprender, controlar y evolucionar su infraestructura criptográfica con evidencias, trazabilidad y rigor técnico.
