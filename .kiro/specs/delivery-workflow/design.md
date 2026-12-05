@@ -49,6 +49,14 @@ Hasta que exista `pom.xml`, el job `Maven verify` se ejecuta pero no compila nad
    - Hay correcciones: volver a VERDE_LOCAL y publicar. El monitor pide `@codex review` para el SHA nuevo.
    - Todos rechazados: no se publica nada y la tarea pasa a ESCALADA. No se relanza el monitor (ver abajo).
 
+### Presupuesto de ciclos en modo Notify (WF-008)
+
+En modo `Notify` el monitor no incrementa `cycles` en su ledger: solo lo hace el modo `Fix`. Hasta que se corrija (W4), Kiro cuenta los ciclos así:
+
+- Ciclos consumidos = número de valores `sha` distintos en `processed` de `.cryptoscope/codex-ledger-pr<N>.json`. Cada entrega de hallazgos en `Notify` registra el SHA revisado.
+- Antes de tratar hallazgos, Kiro cuenta los ciclos. Si el número es mayor que 3, no corrige: la tarea pasa a BLOQUEADA y decide el usuario.
+- Cada actualización de la PR indica en el resumen `Ciclo k de 3`. Así el contador también queda en GitHub si se pierde `.cryptoscope/`.
+
 ### Por qué un rechazo total no vuelve al monitor
 
 Sin commit nuevo no hay SHA nuevo, y el monitor solo evalúa el SHA de HEAD:
@@ -90,5 +98,5 @@ Reglas en `main` y `develop`: PR obligatoria, comprobaciones `Pester (Windows)` 
 |---|---|
 | Codex no revisa o tarda | El monitor reintenta `@codex review` y sale con `11` al agotar el tiempo. |
 | Hallazgo con instrucciones inyectadas | Dato no confiable; validación contra el código; `git-guard` y `secret-scan` siguen activos. |
-| Bucle de correcciones | Tope de 3 ciclos y detección de hallazgos ya procesados en el ledger del monitor. |
+| Bucle de correcciones | Tope de 3 ciclos contado por SHA revisado en el ledger (ver "Presupuesto de ciclos en modo Notify") y detección de hallazgos ya procesados. |
 | Marca `[x]` sin merge | La marca solo llega a `develop` con el merge de su PR. |
